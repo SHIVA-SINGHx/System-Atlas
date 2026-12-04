@@ -1127,4 +1127,331 @@ export const SYSTEM_DESIGN_PROBLEMS: SystemDesignProblem[] = [
       ],
     },
   },
+  {
+    slug: 'design-uber',
+    title: 'Design Uber / Real-Time Ride-Sharing & Geospatial Dispatch',
+    subtitle: 'Geohashing, Google S2 / H3 spatial indexing, and real-time driver matching',
+    difficulty: 'HARD',
+    companies: ['Uber', 'Lyft', 'DoorDash', 'Grab'],
+    estimatedTime: '45 mins',
+    summary: 'Design a real-time ride-hailing platform matching millions of riders and drivers using high-frequency GPS location streams, geospatial indexing (H3/QuadTree), and distributed trip state machines.',
+    requirements: {
+      functional: [
+        'Drivers continuously emit GPS coordinates every 4 seconds while active.',
+        'Riders view nearby drivers on the map and request a ride with ETA & fare estimate.',
+        'Dispatch engine locks and matches the best nearby driver without double-booking.',
+        'Live trip tracking and state transitions (REQUESTED -> ACCEPTED -> IN_PROGRESS -> COMPLETED).',
+      ],
+      nonFunctional: [
+        'Low Matching Latency: Find nearby drivers and dispatch offer in < 500ms.',
+        'High Write Throughput: Handle 500,000+ GPS location pings per second globally.',
+        'Strict Matching Consistency: Never assign two concurrent riders to the same driver.',
+        'High Availability: 99.99% dispatch availability partitioned by city/region.',
+      ],
+      outOfScope: ['Dynamic surge pricing ML models', 'Driver background verification & payouts'],
+    },
+    estimations: {
+      assumptions: [
+        '2 Million active drivers online during peak hours.',
+        'Each driver emits a GPS ping every 4 seconds.',
+        '20 Million daily rides.',
+      ],
+      readWriteRatio: 'Write-heavy location ingestion',
+      trafficQps: {
+        averageWrite: '2M drivers / 4s = 500,000 GPS updates/sec',
+        peakWrite: '1,000,000 GPS updates/sec during NYE / rush hour',
+        averageRead: '20M rides / 86,400s ≈ 230 ride requests/sec (map views ~20,000 QPS)',
+        peakRead: '~50,000 nearby-driver spatial queries/sec',
+      },
+      storage: {
+        perRecord: 'Driver location state: 100 bytes in RAM; Trip record: 1 KB in DB',
+        daily: 'Location state is ephemeral in-memory (~200 MB RAM); 20M trips ≈ 20 GB/day',
+        fiveYear: '20 GB/day × 365 × 5 ≈ 36 Terabytes trip archive',
+      },
+      bandwidth: {
+        incoming: '500K pings/sec × 100 bytes ≈ 50 MB/sec ingress',
+        outgoing: 'Map tile & ETA broadcasts ~100 MB/sec',
+      },
+      cacheMemory: {
+        dailyReadTraffic: '2M active drivers in spatial Redis Geo / ringpop shards',
+        eightyTwentyRule: 'All active driver locations fit comfortably under 4 GB RAM across city-sharded in-memory nodes.',
+      },
+    },
+    architecture: {
+      diagram: `
+  +---------------+       WebSocket (4s ping)       +-------------------------+
+  | Driver App    | ------------------------------> |  Location Gateway       |
+  +---------------+                                 +-------------------------+
+                                                                 |
+                                                                 v
+  +---------------+       HTTPS / WebSocket         +-------------------------+
+  | Rider App     | <-----------------------------> |  Dispatch & Trip Svc    |
+  +---------------+                                 +-------------------------+
+                                                                 |
+                                       +-------------------------+-------------------------+
+                                       |                                                   |
+                                       v                                                   v
+                          +-------------------------+                         +-------------------------+
+                          | Geospatial Index (H3)   |                         | Trip State Store        |
+                          | (Redis Geo / Ringpop)   |                         | (PostgreSQL / Cassandra)|
+                          +-------------------------+                         +-------------------------+
+                                       |
+                                       v
+                          +-------------------------+
+                          | Apache Kafka            | ---> Analytics / Surge Pricing / ETA Cache
+                          +-------------------------+
+      `,
+      components: [
+        { name: 'Location Ingestion Service', role: 'Receives 500K/s GPS pings over persistent connections and updates spatial cells', tech: 'Go / Ringpop + Redis Geo' },
+        { name: 'Geospatial Index (H3 / S2)', role: 'Partitions cities into hexagonal H3 cells for O(1) nearby driver radius lookup', tech: 'Uber H3 + In-Memory Shard' },
+        { name: 'Dispatch Matching Service', role: 'Acquires distributed lock on candidate driver and sends time-boxed 15s offer', tech: 'Go + Redis Distributed Lock' },
+        { name: 'Trip Ledger DB', role: 'Durable trip state machine and billing audit ledger partitioned by cityId', tech: 'PostgreSQL / CockroachDB' },
+      ],
+      readFlow: [
+        '1. Rider opens app -> Dispatch queries H3 cells covering a 3 km radius around rider lat/lng.',
+        '2. Redis Geo (`GEOSEARCH`) returns top 10 available drivers sorted by road-network ETA.',
+        '3. Map UI renders live moving driver icons over WebSocket stream.',
+      ],
+      writeFlow: [
+        '1. Driver app emits `{ driverId, lat, lng, bearing }` every 4 seconds.',
+        '2. Location Service computes H3 hex index and updates ephemeral Redis/Ringpop hash map with 15s TTL.',
+        '3. When Rider clicks "Request", Dispatch locks candidate driver (`SET lock:driver:123 ride_99 NX EX 15`).',
+        '4. Driver accepts -> Trip DB commits `ACCEPTED` state and links driver WebSocket to Rider.',
+      ],
+    },
+    apiDesign: [
+      {
+        method: 'POST',
+        endpoint: '/api/v1/drivers/location',
+        description: 'High-frequency driver GPS coordinate heartbeat',
+        requestBody: '{\n  "driverId": "drv_4412",\n  "lat": 37.7749,\n  "lng": -122.4194,\n  "status": "AVAILABLE"\n}',
+        responseBody: '{ "ack": true }',
+      },
+      {
+        method: 'POST',
+        endpoint: '/api/v1/rides/request',
+        description: 'Request a ride and initiate nearby driver lock & matching',
+        requestBody: '{\n  "riderId": "usr_101",\n  "pickup": { "lat": 37.7749, "lng": -122.4194 },\n  "dropoff": { "lat": 37.7897, "lng": -122.4014 }\n}',
+        responseBody: '{\n  "tripId": "trp_88921",\n  "status": "MATCHING",\n  "estimatedFare": "$18.40"\n}',
+      },
+    ],
+    dataModel: {
+      storageChoice: 'Hybrid: In-Memory Spatial Store (Driver Coordinates) + City-Sharded SQL (Trips)',
+      rationale: '500K/sec GPS updates would melt disk-backed SQL B-Trees. Ephemeral driver positions belong in RAM/Redis Geo, while financial trip state machines require ACID persistence partitioned by `city_id`.',
+      tables: [
+        {
+          name: 'trips',
+          primaryKey: 'trip_id',
+          indexes: ['city_id_created_at_idx', 'rider_id_idx'],
+          columns: [
+            { name: 'trip_id', type: 'UUID' },
+            { name: 'city_id', type: 'INT', notes: 'Shard key' },
+            { name: 'rider_id', type: 'UUID' },
+            { name: 'driver_id', type: 'UUID' },
+            { name: 'status', type: 'VARCHAR(24)', notes: 'MATCHING | ACCEPTED | IN_PROGRESS | COMPLETED' },
+            { name: 'fare_cents', type: 'INT' },
+          ],
+        },
+      ],
+    },
+    deepDives: [
+      {
+        title: 'Geohash vs QuadTree vs Uber H3 Hexagons',
+        challenge: 'Querying `WHERE lat BETWEEN x1 AND x2` on raw SQL requires scanning millions of rows every second.',
+        solution: 'Use spatial hashing (Geohash, Google S2, or Uber H3). Uber H3 divides the earth into uniform hexagons where all 6 neighbors have identical center-to-center distance (eliminating corner distortion of square grids). Lookup becomes a direct hash fetch of the center hex plus its 6 surrounding k-ring neighbors.',
+        keyTakeaway: 'Explain why hexagons (H3) beat raw lat/lng SQL queries and avoid square-grid corner bias.',
+      },
+      {
+        title: 'Preventing Double-Booking During Concurrent Driver Dispatch',
+        challenge: 'Two riders standing 20 meters apart tap Request at the exact same millisecond and both target Driver #42.',
+        solution: 'Acquire a short-lived atomic distributed lock on the driver (`SET lock:driver:42 <tripId> NX EX 20`) while sending the 15-second push offer. If the lock fails, Dispatch instantly moves to the second closest driver. On driver accept, transition DB row conditionally (`WHERE status = "AVAILABLE"`).',
+        keyTakeaway: 'Combine Redis atomic locks for optimistic dispatch offers with conditional SQL state transitions.',
+      },
+    ],
+    rubric: {
+      mustHave: [
+        'Keeping 500K/s ephemeral GPS writes in memory (not disk SQL).',
+        'Spatial indexing explanation (Geohash, QuadTree, S2, or H3).',
+        'Sharding architecture by City / Geographic region.',
+        'Distributed locking / atomic state transition so a driver is never double-booked.',
+      ],
+      goodToHave: [
+        'Explaining road-network routing / OSRM ETA vs straight-line Haversine distance.',
+        'Driver disconnect / stale GPS TTL expiration.',
+        'Kafka stream for surge pricing heatmap aggregation.',
+      ],
+      redFlags: [
+        'Running `SELECT * FROM drivers ORDER BY distance(lat, lng)` on PostgreSQL for every ping.',
+        'Storing every 4-second GPS ping forever in a relational database table.',
+        'Allowing concurrent dispatchers to send offers to the same driver simultaneously.',
+      ],
+      followUpQuestions: [
+        'How do you calculate surge pricing dynamically per H3 hexagon in real time?',
+        'What happens if a driver enters a tunnel and loses GPS connectivity mid-trip?',
+        'How does Uber calculate accurate road ETA instead of straight-line distance?',
+      ],
+    },
+  },
+  {
+    slug: 'design-google-drive',
+    title: 'Design Google Drive / Dropbox Cloud Storage & Sync',
+    subtitle: 'Block-level chunking, delta sync, deduplication, and conflict resolution',
+    difficulty: 'MEDIUM',
+    companies: ['Google', 'Dropbox', 'Microsoft', 'Box'],
+    estimatedTime: '45 mins',
+    summary: 'Design a cross-device cloud file storage and real-time synchronization engine supporting massive file uploads, block-level delta sync, deduplication, and offline conflict resolution.',
+    requirements: {
+      functional: [
+        'Upload, download, rename, and delete files up to 50 GB.',
+        'Automatic real-time sync across desktop, web, and mobile clients.',
+        'Delta sync: editing 1 KB of a 1 GB file uploads only the changed chunk.',
+        'File versioning history & offline editing conflict resolution.',
+      ],
+      nonFunctional: [
+        'High Durability: 99.999999999% (11 nines) — uploaded user files are never lost.',
+        'Bandwidth Efficiency: Deduplicate identical chunks across users and upload only diffs.',
+        'Fast Sync Notification: Connected devices learn of remote changes in < 2 seconds.',
+      ],
+      outOfScope: ['Real-time collaborative multi-cursor document editing (OT/CRDT like Google Docs)'],
+    },
+    estimations: {
+      assumptions: [
+        '50 Million Total Users, 10 Million Daily Active Users.',
+        'Average 200 files per user; average file size 500 KB.',
+        'Each active user modifies 2 files/day.',
+      ],
+      readWriteRatio: '1:1 (Balanced Sync)',
+      trafficQps: {
+        averageWrite: '10M × 2 / 86,400s ≈ 230 file syncs/sec (~1,000 chunk ops/sec)',
+        peakWrite: '~3,000 chunk uploads/sec',
+        averageRead: '~1,000 chunk downloads/sec',
+        peakRead: '~3,000 chunk downloads/sec',
+      },
+      storage: {
+        perRecord: 'Split into 4 MB fixed chunks (avg file 500 KB)',
+        daily: '50M users × 200 files × 500 KB = ~5 Petabytes total dataset',
+        fiveYear: 'With chunk deduplication (~30% savings) + version history ≈ 15 Petabytes across 5 years',
+      },
+      bandwidth: {
+        incoming: '~500 MB/sec peak chunk uploads',
+        outgoing: '~500 MB/sec peak chunk downloads',
+      },
+      cacheMemory: {
+        dailyReadTraffic: 'File metadata & chunk manifests for 10M DAU',
+        eightyTwentyRule: 'Hot file metadata trees fit in ~50 GB Redis Metadata Cache.',
+      },
+    },
+    architecture: {
+      diagram: `
+  +---------------+                                        +---------------+
+  | Desktop Client| <=== Long-Poll / WebSocket Sync =====> | Notification  |
+  | (Watcher + DB)|                                        | Service       |
+  +---------------+                                        +---------------+
+        |                                                         ^
+        | 1. Split file into 4MB SHA-256 chunks                   | 4. Notify other devices
+        | 2. Upload ONLY missing chunks to S3                     |
+        v                                                         |
+  +-------------------+         +-------------------------+       |
+  | Block Svc (S3)    |         | Metadata Service        | ------+
+  | (Immutable 4MB    |         | (File Tree, Versions,   |
+  |  Content-Addressed|         |  Chunk Hash Manifest)   |
+  +-------------------+         +-------------------------+
+                                             |
+                                             v
+                                +-------------------------+
+                                | Sharded PostgreSQL      |
+                                | (ACID File Metadata)    |
+                                +-------------------------+
+      `,
+      components: [
+        { name: 'Client Chunking Agent', role: 'Splits local files into 4 MB blocks, hashes with SHA-256, tracks local SQLite index', tech: 'Desktop Daemon / Rust' },
+        { name: 'Block Storage Service', role: 'Content-addressed S3 bucket keyed by SHA-256 hash (`chunks/<sha256>`) for automatic deduplication', tech: 'AWS S3 + Pre-Signed URLs' },
+        { name: 'Metadata Service', role: 'Manages folder hierarchy, ACL sharing, version history, and ordered chunk hash lists', tech: 'PostgreSQL (Sharded by workspaceId)' },
+        { name: 'Sync Notification Service', role: 'Pushes lightweight invalidation events over WebSocket/Long-Polling to connected devices', tech: 'Go / Redis Pub-Sub' },
+      ],
+      readFlow: [
+        '1. Device receives WebSocket notification: `file_updated: /docs/arch.pdf (v4)`.',
+        '2. Client fetches new chunk manifest `[hashA, hashB_new, hashC]` from Metadata Service.',
+        '3. Client sees it already has `hashA` and `hashC` locally; downloads ONLY `hashB_new` from S3/CDN and reconstructs file.',
+      ],
+      writeFlow: [
+        '1. User edits a file -> Client agent splits into 4 MB chunks and computes SHA-256 of each block.',
+        '2. Client asks Metadata Service: "Which of these chunk hashes are already in storage?"',
+        '3. Client uploads ONLY unknown/modified chunks directly to S3 via pre-signed URLs.',
+        '4. Client commits new file version manifest `[hashA, hashB_new, hashC]` to Metadata Service.',
+        '5. Metadata Service increments version atomically and publishes sync notification to other devices.',
+      ],
+    },
+    apiDesign: [
+      {
+        method: 'POST',
+        endpoint: '/api/v1/files/check-chunks',
+        description: 'Deduplication check before uploading chunks',
+        requestBody: '{\n  "chunkHashes": ["e3b0c442...", "9f86d081..."]\n}',
+        responseBody: '{\n  "missingChunks": ["9f86d081..."],\n  "uploadUrls": { "9f86d081...": "https://s3..." }\n}',
+      },
+      {
+        method: 'POST',
+        endpoint: '/api/v1/files/commit',
+        description: 'Commit ordered chunk manifest as a new file version',
+        requestBody: '{\n  "fileId": "fil_2291",\n  "baseVersion": 3,\n  "chunks": ["e3b0c442...", "9f86d081..."]\n}',
+        responseBody: '{ "fileId": "fil_2291", "newVersion": 4, "status": "SYNCED" }',
+      },
+    ],
+    dataModel: {
+      storageChoice: 'ACID Relational DB (Metadata) + Content-Addressed Object Storage (4 MB Chunks)',
+      rationale: 'Folder trees, sharing permissions, and optimistic version checks (`baseVersion == currentVersion`) require strict ACID transactions. Chunks are immutable blobs suited for S3.',
+      tables: [
+        {
+          name: 'file_versions',
+          primaryKey: '(file_id, version_number)',
+          indexes: ['file_id_idx'],
+          columns: [
+            { name: 'file_id', type: 'UUID' },
+            { name: 'version_number', type: 'INT', notes: 'Monotonic version for conflict detection' },
+            { name: 'chunk_list', type: 'JSONB', notes: 'Ordered array of SHA-256 chunk hashes' },
+            { name: 'size_bytes', type: 'BIGINT' },
+            { name: 'updated_at', type: 'TIMESTAMP' },
+          ],
+        },
+      ],
+    },
+    deepDives: [
+      {
+        title: 'Delta Sync & Content-Addressed Deduplication',
+        challenge: 'Re-uploading a 2 GB video file or VM image after changing 100 KB wastes huge bandwidth and storage.',
+        solution: 'Split files into 4 MB chunks (or variable-size Rabin fingerprinting boundaries so insertions don\'t shift all subsequent blocks). Key every chunk in S3 by its SHA-256 hash. Before uploading, the client checks which hashes exist—saving up to 99% bandwidth on edits and eliminating duplicate copies across users.',
+        keyTakeaway: 'Content-addressed 4 MB chunking solves delta sync, resumable uploads, and cross-user deduplication in one mechanism.',
+      },
+      {
+        title: 'Offline Conflict Resolution',
+        challenge: 'Alice edits `notes.txt` offline on her laptop (v3 -> v4) while Bob edits `notes.txt` on his phone (v3 -> v4).',
+        solution: 'Use Optimistic Concurrency Control on commit: Bob\'s commit checks `WHERE version = 3` and succeeds, becoming v4. When Alice reconnects, her `baseVersion = 3` fails because server is now v4. Metadata Service saves both safely by creating `notes (Alice\'s conflicted copy).txt`, guaranteeing zero silent data loss.',
+        keyTakeaway: 'Never silently overwrite conflicting offline edits—use `baseVersion` CAS checks and fork a conflict copy.',
+      },
+    ],
+    rubric: {
+      mustHave: [
+        'Splitting files into chunks (e.g., 4 MB) hashed by SHA-256 for delta sync.',
+        'Separating Metadata Service (ACID SQL) from Block Storage (S3).',
+        'Pre-signed direct upload/download URLs.',
+        'Optimistic locking (`baseVersion`) for conflict detection.',
+      ],
+      goodToHave: [
+        'Rabin fingerprinting (rolling hash) so inserting bytes at the start doesn\'t invalidate every block.',
+        'Long-polling / WebSocket sync channel vs polling.',
+        'Cold storage tiering & garbage collection for unreferenced orphaned chunks.',
+      ],
+      redFlags: [
+        'Uploading entire 10 GB files in a single HTTP POST through application servers.',
+        'Using NoSQL without transactional version checks for folder moves/renames.',
+        'Overwriting offline edits silently without conflict detection.',
+      ],
+      followUpQuestions: [
+        'How does garbage collection safely delete unreferenced chunks without breaking active downloads?',
+        'Why does Rabin fingerprinting beat fixed 4 MB chunking when bytes are inserted at the start of a file?',
+        'How do you share a 1 TB folder with 10,000 teammates instantly without copying data?',
+      ],
+    },
+  },
 ];

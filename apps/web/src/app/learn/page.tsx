@@ -1,248 +1,268 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
+import { motion } from 'motion/react';
 import {
+  ArrowRight,
   BookOpen,
-  Compass,
   Briefcase,
-  Layers,
+  Calculator,
+  Compass,
   Cpu,
   Database,
-  Zap,
+  Globe,
+  Radio,
+  Search,
   Shield,
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  Sparkles,
+  Zap,
 } from 'lucide-react';
 import { Navigation } from '@/components/navigation';
+import { SYSTEM_DESIGN_TOPICS, ALL_SD_QUESTIONS } from '@/data/system-design-topics';
 
-const systemDesignModules = [
-  {
-    slug: 'system-design-foundations',
-    title: '1. Foundations & Requirements Engineering',
-    description: 'Master functional vs non-functional requirements, back-of-the-envelope capacity estimations, and defining out-of-scope boundaries.',
-    level: 'BEGINNER',
-    lessonsCount: 4,
-    readTime: '35 mins',
-    topics: ['Functional vs Non-Functional', 'Math & QPS Calculations', 'Pareto 80/20 Rule', 'Monolith vs Microservices'],
-  },
-  {
-    slug: 'networking-and-routing',
-    title: '2. Networking, DNS & Ingress Topologies',
-    description: 'How traffic flows from user devices to servers using Anycast BGP, Global CDNs, Layer 4/7 Load Balancing, and API Gateways.',
-    level: 'BEGINNER',
-    lessonsCount: 5,
-    readTime: '45 mins',
-    topics: ['DNS & Geo-Routing', 'Push vs Pull CDNs', 'L4 vs L7 Load Balancers', 'API Gateway Security'],
-  },
-  {
-    slug: 'database-partitioning',
-    title: '3. Database Sharding & Replication',
-    description: 'Horizontal partitioning, consistent hashing rings, read replica lag, and distributed transaction boundaries.',
-    level: 'INTERMEDIATE',
-    lessonsCount: 6,
-    readTime: '55 mins',
-    topics: ['SQL vs NoSQL Trade-offs', 'Master-Slave vs Multi-Leader', 'Consistent Hashing with Vnodes', 'Cross-Shard Joins'],
-  },
-  {
-    slug: 'distributed-caching',
-    title: '4. Distributed Caching Topologies',
-    description: 'Deep dive into Cache-aside, Read-through, Write-through, Write-behind, and Cache Stampede / Thundering herd mitigation.',
-    level: 'INTERMEDIATE',
-    lessonsCount: 5,
-    readTime: '50 mins',
-    topics: ['Cache-Aside vs Write-Through', 'Eviction (LRU/LFU/TTL)', 'Cache Stampede & Bloom Filters', 'Redis Clustering'],
-  },
-  {
-    slug: 'async-messaging-kafka',
-    title: '5. Asynchronous Processing & Event Streams',
-    description: 'Decoupling heavy architectures with Message Queues (RabbitMQ/SQS) and durable distributed event commit logs (Apache Kafka).',
-    level: 'INTERMEDIATE',
-    lessonsCount: 5,
-    readTime: '45 mins',
-    topics: ['Queues vs Event Streams', 'Consumer Groups & Offsets', 'At-Least-Once Delivery', 'Idempotent Consumer Design'],
-  },
-  {
-    slug: 'rate-limiting-algorithms',
-    title: '6. Distributed Rate Limiting & Resilience',
-    description: 'Token Bucket, Leaky Bucket, Sliding Window Counter, Redis Lua script atomicity, and Circuit Breaker patterns with full jitter.',
-    level: 'ADVANCED',
-    lessonsCount: 4,
-    readTime: '40 mins',
-    topics: ['Sliding Window Counter', 'Redis Atomic Lua Scripts', 'Circuit Breakers (Hystrix)', 'Exponential Backoff + Jitter'],
-  },
-];
+const ICON_MAP = {
+  Compass,
+  Calculator,
+  Globe,
+  Zap,
+  Database,
+  Cpu,
+  Radio,
+  Shield,
+};
 
-export default function LearnPage() {
+export default function SystemDesignTopicsPage() {
+  const [query, setQuery] = useState('');
+  const [openQ, setOpenQ] = useState<string | null>(null);
+
+  const groupedTopics = useMemo(() => {
+    const groups: Record<string, typeof SYSTEM_DESIGN_TOPICS> = {};
+    for (const t of SYSTEM_DESIGN_TOPICS) {
+      if (!groups[t.group]) groups[t.group] = [];
+      groups[t.group]!.push(t);
+    }
+    return Object.entries(groups);
+  }, []);
+
+  const matchedQuestions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return ALL_SD_QUESTIONS.filter(
+      (item) =>
+        item.question.toLowerCase().includes(q) ||
+        item.shortAnswer.toLowerCase().includes(q) ||
+        item.topicTitle.toLowerCase().includes(q)
+    ).slice(0, 8);
+  }, [query]);
+
   return (
-    <div className="flex flex-col min-h-screen bg-slate-950 text-slate-100 selection:bg-sky-500/30">
+    <div className="min-h-screen flex flex-col text-[#f4f4f2]">
       <Navigation />
 
-      {/* Hero Header */}
-      <div className="border-b border-slate-800/80 bg-gradient-to-b from-slate-900/40 via-slate-950 to-slate-950 py-12 px-6">
-        <div className="max-w-6xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-400 text-xs font-semibold mb-4">
-            <BookOpen className="w-3.5 h-3.5" /> High-Scale Distributed Systems
-          </div>
-          <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-white">
-            System Design{' '}
-            <span className="bg-gradient-to-r from-sky-400 via-teal-300 to-indigo-400 bg-clip-text text-transparent">
-              Curriculum & Guides
-            </span>
-          </h1>
-          <p className="mt-3 text-slate-400 max-w-3xl text-sm md:text-base leading-relaxed">
-            Curated from industry-defining sources including Grokking System Design, Interviewing.io, HelloInterview, and real production engineering blogs at Netflix, Meta, and Uber.
-          </p>
-
-          {/* Quick Action Navigation Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
-            <Link
-              href="/learn/roadmap"
-              className="p-5 rounded-2xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/15 transition flex items-center justify-between group"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Compass className="w-4 h-4 text-sky-400" />
-                  <span className="text-sm font-extrabold text-white">Interactive 8-Phase Roadmap</span>
-                </div>
-                <p className="text-xs text-slate-400">
-                  Step-by-step beginner-to-advanced curriculum with progress tracking.
-                </p>
-              </div>
-              <ArrowRight className="w-5 h-5 text-sky-400 group-hover:translate-x-1 transition-transform" />
-            </Link>
-
-            <Link
-              href="/interviews"
-              className="p-5 rounded-2xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/15 transition flex items-center justify-between group"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Briefcase className="w-4 h-4 text-teal-400" />
-                  <span className="text-sm font-extrabold text-white">FAANG Interview Problem Bank</span>
-                </div>
-                <p className="text-xs text-slate-400">
-                  Study TinyURL, Instagram, YouTube, WhatsApp, and Rate Limiter case studies.
-                </p>
-              </div>
-              <ArrowRight className="w-5 h-5 text-teal-400 group-hover:translate-x-1 transition-transform" />
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content Area */}
-      <div className="max-w-6xl mx-auto px-6 py-10 w-full space-y-12">
-        {/* The 4-Step Framework Callout */}
-        <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/40 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-sky-500/5 blur-3xl pointer-events-none" />
-          <h2 className="text-xl font-bold text-white mb-2">
-            The 45-Minute Interview Delivery Framework
-          </h2>
-          <p className="text-xs text-slate-400 mb-6 max-w-2xl">
-            Adopted by Senior and Staff engineers to systematically structure any ambiguous system design prompt:
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/60 space-y-1.5">
-              <div className="text-xs font-mono font-bold text-sky-400">01. 5-7 Mins</div>
-              <div className="text-sm font-bold text-white">Scope & Requirements</div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Clarify 3 core functional features, non-functional targets, QPS math, and explicit out-of-scope boundaries.
+      <main className="flex-1 max-w-[1180px] mx-auto px-5 py-12 w-full">
+        {/* Page Header */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="mb-10"
+        >
+          <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-300 text-xs font-semibold mb-4">
+            <BookOpen className="w-3.5 h-3.5" /> System Design Curriculum &amp; Q&amp;A Bank
+          </span>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <h1 className="font-head text-4xl md:text-5xl font-semibold text-white">
+                Master System Design Topics
+              </h1>
+              <p className="text-slate-400 mt-2.5 max-w-2xl text-sm sm:text-base leading-relaxed">
+                Pick any core distributed systems domain to read guided lessons, practice interview questions with real-world examples, and drill active recall flashcards.
               </p>
             </div>
-
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/60 space-y-1.5">
-              <div className="text-xs font-mono font-bold text-teal-400">02. 10-12 Mins</div>
-              <div className="text-sm font-bold text-white">High-Level Design</div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Draw client to storage data flow. Define REST/gRPC endpoints and initial database schema.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/60 space-y-1.5">
-              <div className="text-xs font-mono font-bold text-indigo-400">03. 18-20 Mins</div>
-              <div className="text-sm font-bold text-white">Deep-Dive Bottlenecks</div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Tackle hard challenges: database sharding, celebrity fan-out, cache stampede, and concurrency race conditions.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/60 space-y-1.5">
-              <div className="text-xs font-mono font-bold text-amber-400">04. 3-5 Mins</div>
-              <div className="text-sm font-bold text-white">Failure Modes & Rubric</div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Review single points of failure (SPOFs), monitoring alerts, telemetry, and architectural trade-offs.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Modules Grid */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-white">Core Learning Modules</h2>
-            <Link
-              href="/learn/roadmap"
-              className="text-xs font-bold text-sky-400 hover:text-sky-300 flex items-center gap-1"
-            >
-              View Full Roadmap <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {systemDesignModules.map((module) => (
-              <div
-                key={module.slug}
-                className="p-6 rounded-2xl border border-slate-800 bg-slate-900/40 hover:bg-slate-900/70 hover:border-slate-700 transition space-y-4 flex flex-col justify-between"
+            <div className="flex items-center gap-2.5 shrink-0">
+              <Link
+                href="/learn/roadmap"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] text-xs font-semibold text-white transition"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded ${
-                        module.level === 'BEGINNER'
-                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                          : module.level === 'INTERMEDIATE'
-                          ? 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
-                          : 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
-                      }`}
-                    >
-                      {module.level}
-                    </span>
-                    <div className="flex items-center gap-3 text-xs text-slate-500">
-                      <span>{module.lessonsCount} lessons</span>
-                      <span>•</span>
-                      <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {module.readTime}</span>
+                <Compass className="w-3.5 h-3.5 text-sky-400" /> 8-Phase Roadmap
+              </Link>
+              <Link
+                href="/interviews"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white text-[#07080d] font-bold text-xs hover:shadow-[0_0_0_4px_rgba(56,189,248,0.25)] transition"
+              >
+                <Briefcase className="w-3.5 h-3.5" /> Case Studies
+              </Link>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Search All SD Questions */}
+        <div className="mb-10">
+          <div className="relative flex items-center max-w-2xl">
+            <Search className="w-4 h-4 text-slate-400 absolute left-5 pointer-events-none" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={`Search ${ALL_SD_QUESTIONS.length} System Design Q&As — try "consistent hashing", "replication lag", or "fencing token"`}
+              className="w-full pl-12 pr-5 py-3.5 rounded-full bg-[#10131c] border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:shadow-[0_0_0_4px_rgba(56,189,248,0.18)] transition"
+            />
+          </div>
+
+          {query.trim() && (
+            <div className="mt-4 space-y-2.5">
+              <div className="font-mono text-xs uppercase tracking-wider text-sky-400">
+                Matching Questions ({matchedQuestions.length})
+              </div>
+              {matchedQuestions.length === 0 ? (
+                <div className="p-6 rounded-2xl border border-white/10 bg-[#10131c] text-sm text-slate-400">
+                  No questions matched &ldquo;{query}&rdquo;. Try another keyword!
+                </div>
+              ) : (
+                matchedQuestions.map((q) => {
+                  const isOpen = openQ === q.id;
+                  return (
+                    <div key={q.id} className="rounded-2xl border border-white/10 bg-[#10131c] overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setOpenQ(isOpen ? null : q.id)}
+                        className="w-full p-4 text-left flex items-start justify-between gap-4 hover:bg-white/[0.02]"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">
+                              {q.topicTitle}
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-400">{q.difficulty}</span>
+                          </div>
+                          <div className="font-head text-sm sm:text-base font-semibold text-white">{q.question}</div>
+                        </div>
+                        <ArrowRight className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-90 text-sky-400' : ''}`} />
+                      </button>
+                      {isOpen && (
+                        <div className="px-4 pb-4 pt-1 border-t border-white/10 space-y-2 text-xs sm:text-sm text-slate-300">
+                          <p>
+                            <b className="text-sky-300">Short Answer:</b> {q.shortAnswer}
+                          </p>
+                          <p className="text-teal-300 text-xs">
+                            <b>What to say in the interview:</b> {q.interviewTip}
+                          </p>
+                          <Link
+                            href={`/learn/${q.topicSlug}`}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-sky-400 hover:underline pt-1"
+                          >
+                            Open full {q.topicTitle} deck <ArrowRight className="w-3 h-3" />
+                          </Link>
+                        </div>
+                      )}
                     </div>
-                  </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
 
-                  <h3 className="text-lg font-bold text-white leading-snug">{module.title}</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">{module.description}</p>
+        {/* Grouped PrepShack-Style Topic Cards */}
+        <div className="space-y-10">
+          {groupedTopics.map(([groupName, topics], gIdx) => (
+            <motion.div
+              key={groupName}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: gIdx * 0.06 }}
+            >
+              <div className="atlas-group-title font-mono text-xs uppercase tracking-[0.12em] text-teal-300 mb-4">
+                {groupName}
+              </div>
 
-                  <div className="pt-2 flex flex-wrap gap-1.5">
-                    {module.topics.map((t, idx) => (
-                      <span key={idx} className="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-slate-700/60">
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {topics.map((topic) => {
+                  const Icon = ICON_MAP[topic.iconName];
+                  const total =
+                    topic.levelCounts.beginner +
+                    topic.levelCounts.intermediate +
+                    topic.levelCounts.advanced;
+                  const bPct = (topic.levelCounts.beginner / total) * 100;
+                  const iPct = (topic.levelCounts.intermediate / total) * 100;
+                  const aPct = (topic.levelCounts.advanced / total) * 100;
 
-                <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
-                  <Link
-                    href={`/learn/${module.slug}`}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-400 hover:text-sky-300"
-                  >
-                    Start Module <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
+                  return (
+                    <Link
+                      key={topic.slug}
+                      href={`/learn/${topic.slug}`}
+                      className="atlas-card atlas-card-hover p-5 flex flex-col justify-between gap-4 group"
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <span className="w-11 h-11 rounded-xl border border-sky-500/25 bg-sky-500/10 text-sky-300 grid place-items-center shrink-0">
+                          <Icon className="w-5 h-5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h2 className="font-head text-lg font-semibold text-white group-hover:text-sky-300 transition leading-snug">
+                            {topic.title}
+                          </h2>
+                          <p className="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                            {topic.shortDesc}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-2">
+                          <span>
+                            {topic.lessons.length} guides · {topic.questions.length} Q&amp;As
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-sky-400 group-hover:translate-x-1 transition-transform">
+                            Open <ArrowRight className="w-3 h-3" />
+                          </span>
+                        </div>
+                        {/* 3-segment Level Bar */}
+                        <div className="h-1 bg-white/[0.06] rounded-full flex overflow-hidden">
+                          <i style={{ width: `${bPct}%` }} className="bg-emerald-300 block h-full" />
+                          <i style={{ width: `${iPct}%` }} className="bg-sky-400 block h-full" />
+                          <i style={{ width: `${aPct}%` }} className="bg-indigo-400 block h-full" />
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </motion.div>
+          ))}
+        </div>
+
+        {/* 4-Step Delivery Framework Strip */}
+        <section className="mt-16 rounded-[24px] border border-white/15 bg-[#10131c] p-6 sm:p-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-teal-300">
+                HelloInterview &amp; Interviewing.io Playbook
+              </span>
+              <h2 className="font-head text-2xl font-semibold text-white mt-1">
+                The 45-Minute Interview Delivery Framework
+              </h2>
+            </div>
+            <Link href="/interviews" className="text-xs font-semibold text-sky-400 hover:underline inline-flex items-center gap-1">
+              Apply on Case Studies <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {[
+              { time: '01 · 5–7 mins', title: 'Scope & Math', desc: 'Clarify 3 core features, p99 latency, QPS, storage & out-of-scope boundaries.' },
+              { time: '02 · 10–12 mins', title: 'High-Level Design', desc: 'Draw Client -> CDN -> Gateway -> Services -> Cache/DB + core APIs.' },
+              { time: '03 · 18–20 mins', title: 'Deep Dives', desc: 'Solve hot keys, celebrity fan-out, sharding, and race conditions.' },
+              { time: '04 · 3–5 mins', title: 'Wrap-up & SPOFs', desc: 'Review failure modes, circuit breakers, telemetry, and trade-offs.' },
+            ].map((s) => (
+              <div key={s.time} className="p-4 rounded-2xl border border-white/10 bg-[#080a0f] space-y-1.5">
+                <div className="font-mono text-[11px] font-bold text-sky-400">{s.time}</div>
+                <div className="font-head text-base font-semibold text-white">{s.title}</div>
+                <p className="text-xs text-slate-400 leading-relaxed">{s.desc}</p>
               </div>
             ))}
           </div>
-        </div>
-      </div>
+        </section>
+      </main>
     </div>
   );
 }

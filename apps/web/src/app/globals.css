@@ -3,8 +3,23 @@
 @tailwind utilities;
 
 :root {
-  --background: #060911;
-  --foreground: #f8fafc;
+  --bg: #07080d;
+  --bg2: #0d1017;
+  --panel: #10131c;
+  --panel2: #151926;
+  --line: rgba(255, 255, 255, 0.08);
+  --line2: rgba(255, 255, 255, 0.14);
+  --text: #f4f4f2;
+  --body-text: #c9cdd6;
+  --muted: #949ba8;
+  --dim: #646c7d;
+
+  /* Modified System Atlas Electric Cyan / Teal Accent Palette */
+  --accent: #38bdf8;
+  --accent-2: #2dd4bf;
+  --accent-3: #818cf8;
+  --accent-glow: rgba(56, 189, 248, 0.35);
+  --grad: linear-gradient(105deg, #0ea5e9, #38bdf8 48%, #2dd4bf);
 }
 
 html {
@@ -12,10 +27,53 @@ html {
 }
 
 body {
-  background-color: var(--background);
-  color: var(--foreground);
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body), system-ui, sans-serif;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   overflow-x: hidden;
+  position: relative;
+}
+
+/* Signature Obsidian Dot-Matrix Background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(85% 65% at 50% 0%, #000 20%, transparent 78%);
+  mask-image: radial-gradient(85% 65% at 50% 0%, #000 20%, transparent 78%);
+  transition: background-image 0.45s ease;
+}
+
+/* Active Interview Mode Glow */
+html.atlas-mode-on body::before {
+  background-image: radial-gradient(rgba(56, 189, 248, 0.24) 1.25px, transparent 1.25px);
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-head {
+  font-family: var(--font-head), system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.font-hand {
+  font-family: var(--font-hand), cursive;
+}
+
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+::selection {
+  background: var(--accent);
+  color: #07080d;
 }
 
 /* Custom Sleek Dark Scrollbar */
@@ -25,11 +83,11 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #090d16;
+  background: #07080d;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #1e2433;
   border-radius: 9999px;
 }
 
@@ -37,35 +95,234 @@ body {
   background: #38bdf8;
 }
 
-/* Glassmorphism & Subtle Glow Utilities */
-.glass-panel {
-  background: rgba(15, 23, 42, 0.6);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(51, 65, 85, 0.6);
+/* Floating Pill Nav */
+.atlas-pill-nav {
+  border: 1px solid var(--line2);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  background: rgba(13, 16, 23, 0.78);
+  border-radius: 999px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
 }
 
-.glass-panel-hover {
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+/* Interactive Switch in Hero Typography */
+.sw-toggle {
+  vertical-align: -0.06em;
+  border: 0.075em solid var(--accent);
+  cursor: pointer;
+  background: rgba(56, 189, 248, 0.06);
+  border-radius: 999px;
+  width: 1.32em;
+  height: 0.68em;
+  margin: 0 0.05em;
+  padding: 0;
+  transition: background 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease;
+  display: inline-block;
+  position: relative;
 }
 
-.glass-panel-hover:hover {
-  border-color: rgba(56, 189, 248, 0.4);
-  box-shadow: 0 10px 30px -10px rgba(56, 189, 248, 0.1);
-  transform: translateY(-2px);
+.sw-toggle i {
+  background: #ffffff;
+  border-radius: 50%;
+  width: 0.42em;
+  height: 0.42em;
+  transition: left 0.45s cubic-bezier(0.5, 1.6, 0.4, 1), background 0.3s ease;
+  position: absolute;
+  top: 50%;
+  left: 0.08em;
+  transform: translateY(-50%);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.sw-toggle:hover {
+  box-shadow: 0 0 0 0.09em rgba(56, 189, 248, 0.2);
+}
+
+.sw-toggle.on {
+  background: var(--grad);
+  border-color: transparent;
+  box-shadow: 0 0 42px rgba(56, 189, 248, 0.55);
+}
+
+.sw-toggle.on i {
+  left: calc(100% - 0.5em);
+  background: #07080d;
+}
+
+/* 3D Perspective Stage */
+.atlas-stage {
+  --p: 0;
+  perspective: 1400px;
+}
+
+.stage-card-left {
+  transform: rotateY(calc(16deg * (1 - var(--p)))) rotateX(calc(10deg * (1 - var(--p))))
+    translateZ(calc(-80px * (1 - var(--p))));
+  transform-origin: 100% 50%;
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.45s ease,
+    border-color 0.45s ease;
+}
+
+.stage-card-right {
+  transform: rotateY(calc(-16deg * (1 - var(--p)))) rotateX(calc(10deg * (1 - var(--p))))
+    translateZ(calc(-80px * (1 - var(--p))));
+  transform-origin: 0% 50%;
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.45s ease,
+    border-color 0.45s ease;
+}
+
+@media (max-width: 1024px) {
+  .stage-card-left,
+  .stage-card-right {
+    transform: none !important;
+  }
+}
+
+html.atlas-mode-on .stage-card-left,
+html.atlas-mode-on .stage-card-right {
+  --p: 1;
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow: 0 30px 90px -20px rgba(0, 0, 0, 0.9), 0 0 60px -10px rgba(56, 189, 248, 0.28);
+}
+
+/* Marquee Strip */
+@keyframes atlasMarquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.atlas-marquee {
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  overflow: hidden;
+}
+
+.atlas-marquee-track {
+  display: flex;
+  gap: 12px;
+  width: max-content;
+  animation: atlasMarquee 36s linear infinite;
+}
+
+.atlas-marquee:hover .atlas-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Topic Card & Hover Lift */
+.atlas-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease,
+    box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.atlas-card-hover:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  transform: translateY(-3px);
+  box-shadow: 0 20px 50px -20px rgba(56, 189, 248, 0.3);
+  background: var(--panel2);
+}
+
+/* Group Divider Line */
+.atlas-group-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.atlas-group-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.38), transparent);
+}
+
+/* 3D Flashcard Flip */
+.flashcard-perspective {
+  perspective: 1600px;
+}
+
+.flashcard-inner {
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  position: relative;
+}
+
+.flashcard-perspective.flipped .flashcard-inner {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
+/* Packet Flow Animation for Architecture Diagrams */
+@keyframes flowPacket {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-flow-line {
+  stroke-dasharray: 6 6;
+  animation: flowPacket 1s linear infinite;
+}
+
+@keyframes orbBreath {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+
+.animate-orb-breath {
+  animation: orbBreath 2.8s ease-in-out infinite;
 }
 
 @keyframes pulseSlow {
-  0%, 100% {
-    opacity: 0.2;
+  0%,
+  100% {
+    opacity: 0.25;
     transform: scale(1);
   }
   50% {
-    opacity: 0.4;
-    transform: scale(1.05);
+    opacity: 0.45;
+    transform: scale(1.06);
   }
 }
 
 .animate-pulse-slow {
   animation: pulseSlow 8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-marquee-track,
+  .animate-flow-line,
+  .animate-orb-breath,
+  .animate-pulse-slow {
+    animation: none !important;
+  }
+  .atlas-card-hover:hover,
+  .flashcard-inner,
+  .sw-toggle i {
+    transition: none !important;
+  }
 }
