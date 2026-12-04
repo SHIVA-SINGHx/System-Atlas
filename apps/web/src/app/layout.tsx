@@ -32,6 +32,13 @@ export const metadata: Metadata = {
   title: 'System Atlas — System Design, Architecture & DSA Interview Prep',
   description:
     'Master System Design & DSA with interactive roadmaps, animated architecture flows, FAANG case studies, and curated interview questions.',
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+    shortcut: '/favicon.svg',
+    apple: '/favicon.svg',
+  },
 };
 
 const clerkKey = process.env['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY'];
