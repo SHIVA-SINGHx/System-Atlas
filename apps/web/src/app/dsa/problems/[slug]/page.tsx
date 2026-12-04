@@ -8,7 +8,7 @@ import {
   DSAPracticeProblem,
   CodeExecutionResult,
   ProblemSubmission,
-} from '@system-atlas/contracts';
+} from '@/data/dsa-contracts';
 import {
   ArrowLeft,
   Play,

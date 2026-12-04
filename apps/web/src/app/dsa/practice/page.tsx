@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Navigation } from '@/components/navigation';
-import { DSA_PRACTICE_PROBLEMS } from '@system-atlas/contracts';
+import { DSA_PRACTICE_PROBLEMS } from '@/data/dsa-contracts';
 import {
   Terminal,
   Search,
